@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumbleworks — Scrapyard Physics Sandbox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 720px; overflow: hidden; }
+  body {
+    background: #23282e;
+    color: #f2ead8;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  #wrap { width: 1280px; }
+  /* Toolbar: the build/spawn tools, always visible, one row. */
+  #toolbar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 8px;
+    background: #1a1e23;
+    border-bottom: 2px solid #3a4148;
+    height: 44px;
+  }
+  #toolbar .logo {
+    font-weight: 800;
+    font-size: 17px;
+    letter-spacing: 0.5px;
+    color: #ffd66b;
+    margin-right: 6px;
+    white-space: nowrap;
+  }
+  button, select {
+    font: inherit;
+    font-size: 13px;
+    color: #f2ead8;
+    background: #2e343b;
+    border: 1px solid #4a525a;
+    border-radius: 6px;
+    padding: 5px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover, select:hover { background: #3a4148; }
+  button.active {
+    background: #e2574c;
+    border-color: #ff8a7a;
+    color: #fff;
+  }
+  button:disabled { cursor: default; }
+  #toolbar .sep { width: 1px; height: 22px; background: #4a525a; margin: 0 3px; flex: none; }
+  /* HUD strip under the toolbar. */
+  #hud {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 10px;
+    background: rgba(24, 28, 34, 0.95);
+    font-size: 14px;
+    border-bottom: 2px solid #3a4148;
+    height: 32px;
+  }
+  #hud-challenge { font-weight: 700; color: #ffd66b; white-space: nowrap; }
+  #hud-message {
+    flex: 1;
+    text-align: center;
+    color: #cfe3ff;
+    font-style: italic;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #hud select { font-size: 12px; padding: 3px 5px; }
+  #hud button { font-size: 12px; padding: 3px 7px; }
+  #stage { position: relative; width: 1280px; height: 640px; }
+  canvas { display: block; width: 1280px; height: 640px; background: #7fb2d9; }
+  /* Play controls float over the yard's bottom-left corner. */
+  #playbar {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 6px;
+    background: rgba(24, 28, 34, 0.85);
+    border: 1px solid #4a525a;
+    border-radius: 8px;
+  }
+  #playbar button { font-size: 13px; }
+  #btn-play { font-weight: 700; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: rgba(20, 24, 28, 0.72);
+    text-align: center;
+    padding: 24px;
+    z-index: 5;
+  }
+  .overlay h1 { font-size: 44px; color: #ffd66b; letter-spacing: 1px; }
+  .overlay h2 { font-size: 30px; color: #ffd66b; }
+  .overlay p { font-size: 16px; line-height: 1.5; max-width: 640px; }
+  .overlay .keys { font-size: 14px; color: #cfe3ff; line-height: 1.8; }
+  .overlay .cta {
+    font-size: 18px;
+    background: #e2574c;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 8px;
+    font-weight: 700;
+  }
+  .overlay .fine { font-size: 12px; color: #9aa2a8; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="toolbar">
+    <div class="logo">TUMBLEWORKS</div>
+    <button data-tool="beam" title="Beam (1) — drag to set length + angle">🔨 Beam</button>
+    <button data-tool="crate" title="Crate (2) — click to drop">📦 Crate</button>
+    <button data-tool="ball" title="Steel ball (3) — click to drop">⚪ Ball</button>
+    <button data-tool="wheel" title="Wheel (4) — click to drop">🛞 Wheel</button>
+    <button data-tool="spring" title="Spring (5) — drag between two points">〰️ Spring</button>
+    <button data-tool="rope" title="Rope (6) — drag to hang">🪢 Rope</button>
+    <button data-tool="pin" title="Pin (7) — click a part to fix it">📌 Pin</button>
+    <button data-tool="wreck" title="Wrecking ball (B) — release the crane ball">🏗️ Wrecking Ball</button>
+    <button data-tool="eraser" title="Eraser (8) — click a part to remove it">🧽 Eraser</button>
+    <div class="sep"></div>
+    <button id="btn-undo" title="Undo (Z)">↩️ Undo</button>
+    <button id="btn-clear" title="Clear the build">🗑️ Clear</button>
+    <button id="btn-demo" title="Load a ready-made build">✨ Load demo</button>
+  </div>
+  <div id="hud">
+    <span id="hud-challenge">Bridge the Gap</span>
+    <span id="hud-score">Score 0</span>
+    <span id="hud-parts">Parts 0 / 40</span>
+    <span id="hud-timer">⏱ 0.0s</span>
+    <span id="hud-message">Click a tool, then drag on the yard to build.</span>
+    <select id="sel-challenge" title="Challenge">
+      <option value="bridge">🌉 Bridge the Gap</option>
+      <option value="tower">🗼 Tower Up</option>
+      <option value="launch">🎯 Launch Ramp</option>
+      <option value="free">🎡 Free Play</option>
+    </select>
+    <select id="sel-gravity" title="Gravity">
+      <option value="moon">🌙 Moon</option>
+      <option value="earth" selected>🌍 Earth</option>
+      <option value="jupiter">🪐 Jupiter</option>
+    </select>
+    <button id="btn-mute">🔊 Sound</button>
+    <button id="btn-help">❓ Help (H)</button>
+  </div>
+  <div id="stage">
+    <canvas id="game" width="1280" height="640"></canvas>
+    <div id="playbar">
+      <button id="btn-play">▶ Play</button>
+      <button id="btn-speed" title="Physics speed">1x</button>
+      <button id="btn-wind" title="Wind gust (W)">💨 Wind</button>
+      <button id="btn-cart" title="Send the cart (Bridge challenge)">🚗 Send the cart</button>
+      <button id="btn-reset" title="Rebuild from scratch (R)">↻ Reset</button>
+    </div>
+    <div class="overlay" id="overlay-start">
+      <h1>TUMBLEWORKS</h1>
+      <p><b>Scrapyard Physics Sandbox</b> — build bridges, towers and ramps from scrap,
+      press Play, and watch gravity decide whether it holds or comes down.</p>
+      <p class="keys">
+        1–8 tools · drag to place beams, springs &amp; ropes · Space Play/Pause ·
+        R rebuild · Z undo · Delete remove · B wrecking ball · W wind ·
+        G gravity · M mute · H help
+      </p>
+      <button class="cta" id="btn-start">▶ Click to build</button>
+      <p class="fine">An original physics sandbox. All art drawn in code, all sound synthesised. No network, no accounts.</p>
+    </div>
+    <div class="overlay" id="overlay-help" style="display:none">
+      <h2>How to play</h2>
+      <p class="keys">
+        <b>Build:</b> pick a tool, drag on the yard. Beams snap when overloaded.<br>
+        <b>Bridge the Gap:</b> span the chasm, press “Send the cart”.<br>
+        <b>Tower Up:</b> tallest tower still standing 5 s after Play wins.<br>
+        <b>Launch Ramp:</b> fling the steel ball into the red target.<br>
+        <b>Free Play:</b> unlimited parts — build it, break it, wreck it.
+      </p>
+      <button class="cta" id="btn-help-close">Got it</button>
+    </div>
+    <div class="overlay" id="overlay-over" style="display:none">
+      <h2 id="over-title">Challenge complete!</h2>
+      <p id="over-text"></p>
+      <button class="cta" onclick="location.reload()">↻ Rebuild (R)</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
